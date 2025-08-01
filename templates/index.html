@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signature Matching</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #ff9a9e, #fad0c4);
+            text-align: center;
+            padding: 20px;
+        }
+        
+        h2 {
+            font-size: 28px;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.2);
+            display: inline-block;
+        }
+        
+        button {
+            background: #ff477e;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: 0.3s;
+        }
+        
+        button:hover {
+            background: #ff1744;
+            transform: scale(1.1);
+        }
+
+        #signaturePopup {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -55%); }
+            to { opacity: 1; transform: translate(-50%, -50%); }
+        }
+    </style>
+    <script>
+        function uploadFiles() {
+            let formData = new FormData();
+            formData.append("signature1", document.getElementById("signature1").files[0]);
+            formData.append("signature2", document.getElementById("signature2").files[0]);
+
+            fetch('/upload', { method: "POST", body: formData })
+            .then(response => response.json())
+            .then(data => {
+                let resultText = "Similarity: " + data.similarity + "%";
+                if (data.similarity >= 80) {
+                    alert("✅ Success! " + resultText);
+                } else {
+                    alert("❌ Signatures Do Not Match! " + resultText);
+                }
+            });
+        }
+
+        function saveCanvasSignature(signNumber) {
+            let canvas = document.getElementById("signatureCanvas");
+            let imageData = canvas.toDataURL("image/png");
+
+            fetch('/save_canvas', {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ image: imageData, sign_number: signNumber })
+            }).then(response => response.json())
+            .then(data => {
+                alert("✅ Signature " + signNumber + " Saved!");
+            });
+        }
+
+        function clearCanvas() {
+            let canvas = document.getElementById("signatureCanvas");
+            let ctx = canvas.getContext("2d");
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function showSignaturePopup(signNumber) {
+            document.getElementById("signaturePopup").style.display = "block";
+            document.getElementById("saveSignatureBtn").setAttribute("onclick", `saveCanvasSignature(${signNumber})`);
+        }
+
+        function hideSignaturePopup() {
+            document.getElementById("signaturePopup").style.display = "none";
+        }
+
+        function startDrawing(event) {
+            let canvas = document.getElementById("signatureCanvas");
+            let ctx = canvas.getContext("2d");
+            ctx.beginPath();
+            ctx.moveTo(event.offsetX, event.offsetY);
+            canvas.addEventListener("mousemove", draw);
+        }
+
+        function stopDrawing() {
+            let canvas = document.getElementById("signatureCanvas");
+            canvas.removeEventListener("mousemove", draw);
+        }
+
+        function draw(event) {
+            let canvas = document.getElementById("signatureCanvas");
+            let ctx = canvas.getContext("2d");
+            ctx.lineTo(event.offsetX, event.offsetY);
+            ctx.strokeStyle = "black";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+    </script>
+</head>
+<body>
+    <h2>Upload or Draw Signatures</h2>
+    
+    <div class="container">
+        <h3>Browse Signatures</h3>
+        <input type="file" id="signature1">
+        <input type="file" id="signature2">
+        <button onclick="uploadFiles()">Compare Signatures</button>
+        <button onclick="compareDrawnSignatures()">Compare Drawn Signatures</button> <!-- NEW BUTTON -->
+        
+        <h3>Draw Your Signature</h3>
+        <button onclick="showSignaturePopup(1)">Capture Signature 1</button>
+        <button onclick="showSignaturePopup(2)">Capture Signature 2</button>
+    </div>
+    
+    <div id="signaturePopup">
+        <canvas id="signatureCanvas" width="400" height="200" style="border:1px solid black;" 
+                onmousedown="startDrawing(event)" onmouseup="stopDrawing()"></canvas>
+        <br>
+        <button id="saveSignatureBtn">Save Signature</button>
+        <button onclick="clearCanvas()">Clear</button>
+        <button onclick="hideSignaturePopup()">Close</button>
+    </div>
+</body>
+</html>
